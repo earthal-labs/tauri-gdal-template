@@ -1,6 +1,7 @@
-//! GDAL looks up names, units and codes in small tables, for weather files (GRIB) among others.
-//! They travel inside the app, so a file reads the same on every computer.
+//! What GDAL looks up while it works, such as names and units for weather files (GRIB) and coordinate systems,
+//! travels inside the app. A file then reads the same on every computer, also next to another GDAL.
 
+use gdal::config::set_config_option;
 use gdal::errors::Result;
 use include_dir::{Dir, include_dir};
 
@@ -14,5 +15,14 @@ pub fn load() -> Result<()> {
         let path = format!("/vsimem/gdal-data/{}", table.path().display());
         gdal::vsi::create_mem_file(path, table.contents().to_vec())?;
     }
-    gdal::config::set_config_option("GDAL_DATA", "/vsimem/gdal-data")
+    set_config_option("GDAL_DATA", "/vsimem/gdal-data")?;
+
+    // Leave the plugins of another GDAL alone.
+    set_config_option("GDAL_DRIVER_PATH", "disable")?;
+
+    // PROJ prefers a coordinate system database that it finds on the computer, and fails when that one is older.
+    // It uses the one inside the app when the only folder it may search has none.
+    let folders = [c"/vsimem/gdal-data".as_ptr(), std::ptr::null()];
+    unsafe { gdal_sys::OSRSetPROJSearchPaths(folders.as_ptr()) };
+    Ok(())
 }

@@ -20,7 +20,8 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 
 ## Why this template
 
-- **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app.
+- **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app, which ignores any other
+  GDAL on the computer.
 - **No install scripts.** Three lines in `Cargo.toml` replace library paths and environment variables.
 - **130 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, FlatGeobuf, file geodatabases, GRIB, CSV and more.
 - **Small.** The installer is 9 MB on Windows, 13 MB on macOS and 16 MB on Debian and Ubuntu.

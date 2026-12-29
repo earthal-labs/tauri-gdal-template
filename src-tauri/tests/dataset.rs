@@ -6,8 +6,10 @@ mod dataset;
 #[path = "../src/gdal_data.rs"]
 mod gdal_data;
 
+use std::env::consts::DLL_EXTENSION;
 use std::ffi::CStr;
 use std::path::Path;
+use std::process::Command;
 
 use gdal::DriverManager;
 use gdal::spatial_ref::SpatialRef;
@@ -17,6 +19,7 @@ use gdal::vector::{Geometry, LayerAccess, LayerOptions, OGRwkbGeometryType};
 
 #[test]
 fn reads_a_raster() {
+    gdal_data::load().unwrap();
     let path = Path::new("/vsimem/raster.tif");
     let driver = DriverManager::get_driver_by_name("GTiff").unwrap();
     let mut raster = driver
@@ -83,6 +86,28 @@ fn finds_the_tables_inside_the_app() {
         ))
     };
     assert_eq!(path.to_str(), Ok("/vsimem/gdal-data/grib2_table_4_5.csv"));
+}
+
+#[test]
+fn ignores_another_gdal_on_the_computer() {
+    // An old database and a plugin that would both fail.
+    let other = std::env::temp_dir().join("another-gdal");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("proj.db"), "").unwrap();
+    std::fs::write(other.join(format!("gdal_other.{DLL_EXTENSION}")), "").unwrap();
+
+    // GDAL reads these settings when a program starts, so run the first test again as a program of its own.
+    let run = Command::new(std::env::current_exe().unwrap())
+        .args(["reads_a_raster", "--nocapture"])
+        .env("PROJ_DATA", &other)
+        .env("GDAL_DRIVER_PATH", &other)
+        .output()
+        .unwrap();
+    let errors = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        run.status.success() && !errors.contains("ERROR"),
+        "{errors}"
+    );
 }
 
 #[test]
