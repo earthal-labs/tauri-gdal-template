@@ -61,56 +61,46 @@ jobs:
           releaseDraft: true
           uploadWorkflowArtifacts: true
 
-  # TEMPORARY: the finished installer on a computer that has never seen the project, without Microsoft's runtime files.
-  new-windows-computer:
-    needs: installers
-    if: always()
-    runs-on: windows-latest
+  # TEMPORARY: the README's lines for reading files on the web, tried on Windows and macOS.
+  web:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-x64-nsis
-          path: download
-      - name: Install, run and open a file through the dialog
-        shell: pwsh
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Windows'
+        run: choco install sqlite --no-progress -y
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Turn on web reading and open a file
+        shell: bash
+        working-directory: src-tauri
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.13"
         run: |
-          $setup = (Get-ChildItem -Recurse download -Filter *-setup.exe).FullName
-          "$([math]::Round((Get-Item $setup).Length/1MB,1)) MB  $setup"
-          Start-Process $setup -ArgumentList '/S' -Wait
-          $app = "$env:LOCALAPPDATA\tauri-gdal-template\tauri-gdal-template.exe"
-          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -Last 1
-          "Libraries the app asks Windows for:"
-          & $dumpbin /dependents $app | Select-String '\.dll'
-          foreach ($file in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-            $dll = "$env:SystemRoot\System32\$file"
-            if (Test-Path $dll) {
-              takeown /a /f $dll | Out-Null; icacls $dll /grant 'Administrators:F' | Out-Null
-              try { Rename-Item $dll "${file}.away"; "hid ${file}" } catch { "could not hide ${file}: $_" }
-            }
+          sed -i.bak 's/"driver_gpkg", "driver_sqlite"\]/"driver_gpkg", "driver_sqlite", "curl-sys"]/' Cargo.toml
+          cat >> Cargo.toml <<'TOML'
+
+          [target.'cfg(target_os = "macos")'.dependencies]
+          curl-sys = { version = "0.4", features = ["static-ssl", "apple-sectrust"] }
+          TOML
+          diff Cargo.toml.bak Cargo.toml || true
+          mkdir -p examples
+          cat > examples/web.rs <<'RUST'
+          use gdal::Dataset;
+
+          fn main() {
+              let good = Dataset::open("/vsicurl/https://earthal-labs.github.io/regolith-ui/gallery/demo/grid/t0.tif").unwrap();
+              println!("{} {:?}, {} bands", good.driver().long_name(), good.raster_size(), good.raster_count());
+              let bad = Dataset::open("/vsicurl/https://self-signed.badssl.com/t0.tif");
+              println!("a server with a bad certificate: {}", bad.err().map_or("OPENED".into(), |error| error.to_string()));
           }
-          New-Item -ItemType Directory C:\maps | Out-Null
-          [IO.File]::WriteAllBytes('C:\maps\elevation.tif', [Convert]::FromBase64String('SUkqAAgAAAAQAAABAwABAAAAeAAAAAEBAwABAAAAUAAAAAIBAwADAAAAzgAAAAMBAwABAAAACAAAAAYBAwABAAAAAgAAABEBBAAEAAAA5AAAABUBAwABAAAAAwAAABYBAwABAAAAFgAAABcBBAAEAAAA1AAAABwBAwABAAAAAQAAAD0BAwABAAAAAQAAAFMBAwADAAAA9AAAAA6DDAADAAAA+gAAAIKEDAAGAAAAEgEAAK+HAwAgAAAAQgEAALGHAgAeAAAAggEAAAAAAAAIAAgACAAgAAAAIAAAACAAAAAdAAAAoAEAAMABAADgAQAAAAIAAAEAAQABAAAAAAAAACRAAAAAAAAAJEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+RVBAAAAAAyYUEEAAAAAAAAAAAEAAQAAAAcAAAQAAAEAAQABBAAAAQABAAIEsYcWAAAAAQixhwcAFgAGCAAAAQCOIwAMAAABAGp/BAwAAAEAKSNXR1MgODQgLyBVVE0gem9uZSAxOE58V0dTIDg0fAB4nO3BAQ0AAADCoJ7vH8QcbkABAAAAAAAAwJ8BOLLg93ic7cEBDQAAAMKgnu8fxBxuQAEAAAAAAADAnwE4suD3eJztwQENAAAAwqCe7x/EHG5AAQAAAAAAAMCfATiy4Pd4nO3BMQEAAADCoJ7rH8QaHkABAAAAAC8GbQfsOw=='))
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          function Show-Screen($name) {
-            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-            [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-            $picture.Save("$pwd\$name.png")
-            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$name.png"))
-            for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC $name " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
-          }
-          $path = $env:Path
-          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          Start-Process $app
-          $env:Path = $path
-          Start-Sleep 20
-          Get-Process tauri-gdal-template | Format-List Id, MainWindowTitle, Responding
-          (New-Object -ComObject WScript.Shell).AppActivate('Tauri + GDAL')
-          Start-Sleep 1
-          [System.Windows.Forms.SendKeys]::SendWait('{TAB}{ENTER}')
-          Start-Sleep 5
-          Show-Screen dialog
-          [System.Windows.Forms.SendKeys]::SendWait('C:\maps\elevation.tif{ENTER}')
-          Start-Sleep 4
-          Show-Screen result
-          Stop-Process -Name tauri-gdal-template
+          RUST
+          cargo run --release --example web
+          if [ "$RUNNER_OS" = macOS ]; then
+            otool -L target/release/examples/web
+          else
+            "$(ls -d /c/Program\ Files/Microsoft\ Visual\ Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe | tail -1)" -nologo -dependents target/release/examples/web.exe
+          fi
+          ls -l target/release/examples | grep -E " web(\.exe)?$"

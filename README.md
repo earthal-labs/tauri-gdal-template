@@ -37,6 +37,8 @@ GDAL is compiled into the program, so you ship one app and the people who use it
    | macOS          | `brew install cmake`                                           |
    | Debian, Ubuntu | `sudo apt install cmake sqlite3`                               |
 
+   On Windows, open a new terminal afterwards so that it finds them.
+
 2. Press **Use this template** at the top of this page and clone your new repository.
 3. Start the app:
 
@@ -45,7 +47,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
    pnpm tauri dev
    ```
 
-The first start compiles GDAL, which takes 5 to 15 minutes. After that it takes seconds.
+The first start compiles GDAL, which takes 5 to 20 minutes. After that it takes seconds.
 
 ## Make it yours
 
@@ -70,6 +72,10 @@ The first start compiles GDAL, which takes 5 to 15 minutes. After that it takes 
    [profile.dev.package]
    gdal-src = { opt-level = 3, debug = false }
    proj-sys = { opt-level = 3, debug = false }
+
+   # On Windows the linker prints 25 warnings about GDAL's C files. They are harmless and would hide yours.
+   [lints.rust]
+   linker_messages = "allow"
    ```
 
 2. Copy [`src-tauri/build.rs`](src-tauri/build.rs), [`src-tauri/src/gdal_data.rs`](src-tauri/src/gdal_data.rs) and
@@ -84,6 +90,16 @@ Tauri's own SQL plugin works next to it. With `rusqlite`, stay on version 0.37.
   for [KML](https://crates.io/crates/kml), [GPX](https://crates.io/crates/gpx) and [PMTiles](https://crates.io/crates/pmtiles).
 - **Geometry operations:** GDAL's buffer, intersection and union need an LGPL library, so they return an error here. Rust's
   [geo](https://crates.io/crates/geo) does the same work on GDAL's geometries.
+- **Files on the web:** GDAL opens only files on the computer. To open web addresses too, such as
+  `/vsicurl/https://example.com/map.tif`, add `"curl-sys"` to the features of `gdal-src`. macOS also needs this:
+
+  ```toml
+  [target.'cfg(target_os = "macos")'.dependencies]
+  curl-sys = { version = "0.4", features = ["static-ssl", "apple-sectrust"] }
+  ```
+
+- **Windows on ARM:** GDAL's Rust bindings don't support it yet, but the Intel version runs there. Run
+  `rustup target add x86_64-pc-windows-msvc` once and add `--target x86_64-pc-windows-msvc` to the `pnpm tauri` commands.
 
 ## Release
 
