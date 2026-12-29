@@ -1,5 +1,7 @@
-# On Windows, compile GDAL with Ninja. Visual Studio's own build system adds long file names that
-# pass the 260-character limit when the project sits in a folder like C:\Users\you\Documents\GitHub.
+# Settings for Windows. Other systems ignore them.
 [env]
+# Put Microsoft's C++ runtime inside the app. GDAL needs it, and a new computer doesn't have it.
+_CL_ = "/MT"
+# Compile with Ninja. Visual Studio's own build system adds long file names, and Windows refuses them
+# when the project folder's path is longer than about 45 characters.
 CMAKE_GENERATOR_x86_64_pc_windows_msvc = "Ninja"
-CMAKE_GENERATOR_aarch64_pc_windows_msvc = "Ninja"
