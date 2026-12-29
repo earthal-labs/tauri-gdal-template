@@ -91,7 +91,7 @@ fn finds_the_tables_inside_the_app() {
 #[test]
 fn ignores_another_gdal_on_the_computer() {
     // An old database and a plugin that would both fail.
-    let other = std::env::temp_dir().join("another-gdal");
+    let other = Path::new(env!("CARGO_TARGET_TMPDIR")).join("another-gdal");
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(other.join("proj.db"), "").unwrap();
     std::fs::write(other.join(format!("gdal_other.{DLL_EXTENSION}")), "").unwrap();
