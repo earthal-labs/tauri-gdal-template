@@ -9,7 +9,7 @@ on:
     tags: ["v*"]
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.sha }} # TEMPORARY
   cancel-in-progress: true
 
 jobs:
@@ -78,7 +78,7 @@ jobs:
           Rename-Item src-tauri/target target-away
           $folder = "$env:LOCALAPPDATA\tauri-gdal-template"
           Get-ChildItem -Recurse $folder | ForEach-Object { "$($_.Length)  $($_.FullName)" }
-          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe'
+          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -Last 1
           if ($dumpbin) { & $dumpbin /dependents "$folder\tauri-gdal-template.exe" | Select-String '\.dll' }
           Start-Process "$folder\tauri-gdal-template.exe"
           Start-Sleep 20
@@ -88,6 +88,8 @@ jobs:
           $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
           [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
           $picture.Save("$pwd\shots\windows.png")
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\windows.png"))
+          for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC windows " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
           Stop-Process -Name tauri-gdal-template
           Rename-Item src-tauri/target-away target
 
@@ -106,6 +108,9 @@ jobs:
           sleep 20
           pgrep -l tauri-gdal
           screencapture -x shots/macos.png
+          sips -g pixelWidth -g pixelHeight shots/macos.png
+          sips -Z 1600 -s format jpeg -s formatOptions 80 shots/macos.png --out shots/macos.jpg
+          base64 -i shots/macos.jpg | fold -w 4000 | sed 's/^/PIC macos /'
           pkill tauri-gdal
           mv src-tauri/target-away src-tauri/target
 
@@ -123,6 +128,7 @@ jobs:
           shot /usr/bin/tauri-gdal-template linux-deb
           shot "$RUNNER_TEMP/app.AppImage" linux-appimage
           mv src-tauri/target-away src-tauri/target
+          for f in shots/*.png; do base64 -w 4000 "$f" | sed "s/^/PIC $(basename "$f" .png) /"; done
 
       - name: "Temporary: keep the pictures"
         if: always()
@@ -130,3 +136,49 @@ jobs:
         with:
           name: shots-${{ matrix.os }}
           path: shots
+
+  # TEMPORARY: a developer's first start on Windows, in a folder as deep as the ones people use, with
+  # Windows' own limit on path lengths (the runners lift it, a new computer doesn't).
+  first-start-on-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        with: [ninja, visual-studio]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The README's command
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          winget --version
+          winget install Kitware.CMake Ninja-build.Ninja SQLite.SQLite --accept-source-agreements --accept-package-agreements --disable-interactivity
+          "exit code $LASTEXITCODE"
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Get-Command cmake, ninja, sqlite3 | Format-Table Name, Source -AutoSize | Out-String -Width 200
+          "PATH=$env:Path" >> $env:GITHUB_ENV
+      - name: SQLite, if that didn't work
+        shell: pwsh
+        run: if (-not (Get-Command sqlite3 -ErrorAction SilentlyContinue)) { "installing it with choco"; choco install sqlite }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: First start
+        shell: pwsh
+        run: |
+          Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 0
+          $project = 'C:\Users\runneradmin\OneDrive\Documents\GitHub\my-first-map-app'
+          "The project folder has $($project.Length) characters."
+          New-Item -ItemType Directory (Split-Path $project) -Force | Out-Null
+          Copy-Item -Recurse $env:GITHUB_WORKSPACE $project
+          Set-Location $project
+          if ('${{ matrix.with }}' -eq 'visual-studio') { Remove-Item -Recurse .cargo }
+          pnpm install --frozen-lockfile
+          $time = Measure-Command { pnpm tauri build --debug --no-bundle 2>&1 | Tee-Object -Variable log | Out-Host }
+          $code = $LASTEXITCODE
+          "First development build: $($time.ToString()), exit code $code"
+          "Longest paths:"
+          cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
+          exit $code
