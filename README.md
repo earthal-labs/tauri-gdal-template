@@ -29,7 +29,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 
 ## Get started
 
-1. Install [what Tauri needs](https://v2.tauri.app/start/prerequisites/) and [pnpm](https://pnpm.io/installation), then CMake and SQLite, which GDAL needs to compile:
+1. Install [what Tauri needs](https://v2.tauri.app/start/prerequisites/) and [pnpm](https://pnpm.io/installation), then the tools that compile GDAL:
 
    | System         | Command                                                        |
    | -------------- | -------------------------------------------------------------- |
@@ -45,7 +45,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
    pnpm tauri dev
    ```
 
-The first start compiles GDAL, which takes about ten minutes. After that it takes seconds.
+The first start compiles GDAL, which takes 5 to 15 minutes. After that it takes seconds.
 
 ## Make it yours
 
