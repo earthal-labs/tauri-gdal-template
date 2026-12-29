@@ -9,9 +9,9 @@ mod gdal_data;
 use std::ffi::CStr;
 use std::path::Path;
 
+use gdal::DriverManager;
 use gdal::spatial_ref::SpatialRef;
 use gdal::vector::{Geometry, LayerAccess, LayerOptions, OGRwkbGeometryType};
-use gdal::DriverManager;
 
 // Paths under `/vsimem/` are files that GDAL keeps in memory.
 

@@ -2,7 +2,7 @@
 //! They travel inside the app, so a file reads the same on every computer.
 
 use gdal::errors::Result;
-use include_dir::{include_dir, Dir};
+use include_dir::{Dir, include_dir};
 
 /// `build.rs` sets the path.
 static TABLES: Dir = include_dir!("$GDAL_TABLES");

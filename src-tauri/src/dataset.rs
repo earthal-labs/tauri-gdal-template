@@ -4,7 +4,7 @@ use std::path::Path;
 
 use gdal::errors::Result;
 use gdal::spatial_ref::SpatialRef;
-use gdal::vector::{geometry_type_to_name, LayerAccess};
+use gdal::vector::{LayerAccess, geometry_type_to_name};
 use gdal::{Dataset, DatasetOptions, DriverManager, GdalOpenFlags};
 use serde::Serialize;
 

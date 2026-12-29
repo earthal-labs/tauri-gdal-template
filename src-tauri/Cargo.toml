@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Starter for desktop apps with Tauri and GDAL"
 authors = ["Earthal Labs"]
 license = "MIT"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [lib]

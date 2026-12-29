@@ -1,0 +1,5 @@
+# On Windows, compile GDAL with Ninja. Visual Studio's own build system adds long file names that
+# pass the 260-character limit when the project sits in a folder like C:\Users\you\Documents\GitHub.
+[env]
+CMAKE_GENERATOR_x86_64_pc_windows_msvc = "Ninja"
+CMAKE_GENERATOR_aarch64_pc_windows_msvc = "Ninja"

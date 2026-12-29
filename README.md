@@ -29,13 +29,13 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 
 ## Get started
 
-1. Install [what Tauri needs](https://v2.tauri.app/start/prerequisites/) and [pnpm](https://pnpm.io/installation), then CMake and SQLite, which compile GDAL:
+1. Install [what Tauri needs](https://v2.tauri.app/start/prerequisites/) and [pnpm](https://pnpm.io/installation), then CMake and SQLite, which GDAL needs to compile:
 
-   | System         | Command                                      |
-   | -------------- | -------------------------------------------- |
-   | Windows        | `winget install Kitware.CMake SQLite.SQLite` |
-   | macOS          | `brew install cmake`                         |
-   | Debian, Ubuntu | `sudo apt install cmake sqlite3`             |
+   | System         | Command                                                        |
+   | -------------- | -------------------------------------------------------------- |
+   | Windows        | `winget install Kitware.CMake Ninja-build.Ninja SQLite.SQLite` |
+   | macOS          | `brew install cmake`                                           |
+   | Debian, Ubuntu | `sudo apt install cmake sqlite3`                               |
 
 2. Press **Use this template** at the top of this page and clone your new repository.
 3. Start the app:
@@ -67,8 +67,11 @@ The first start compiles GDAL, which takes about ten minutes. After that it take
    include_dir = "0.7"
    ```
 
-2. Copy [`build.rs`](src-tauri/build.rs) and [`src/gdal_data.rs`](src-tauri/src/gdal_data.rs) from this template.
-3. Call `gdal_data::load()` first thing in `run()`, as [`src/lib.rs`](src-tauri/src/lib.rs) does.
+2. Copy [`src-tauri/build.rs`](src-tauri/build.rs), [`src-tauri/src/gdal_data.rs`](src-tauri/src/gdal_data.rs) and
+   [`.cargo/config.toml`](.cargo/config.toml) from this template to the same places in your app.
+3. In `src-tauri/src/lib.rs`, add `mod gdal_data;` and call `gdal_data::load()` first thing in `run()`, as [this template](src-tauri/src/lib.rs) does.
+
+Tauri's own SQL plugin works next to it. With `rusqlite`, stay on version 0.37.
 
 ## Formats
 
