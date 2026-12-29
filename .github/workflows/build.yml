@@ -13,137 +13,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04, windows-11-arm, macos-15-intel, ubuntu-22.04-arm] # TEMPORARY: the last three
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write # to draft the release
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install SQLite
-        if: runner.os == 'Windows'
-        run: choco install sqlite
-
-      - name: Install the web view and SQLite
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils sqlite3
-
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-
-      # Keeps the compiled GDAL for the next run.
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test --release
-
-      - name: "Temporary: make the app open a file when it starts"
-        shell: bash
-        run: |
-          echo "SUkqAAgAAAAQAAABAwABAAAAeAAAAAEBAwABAAAAUAAAAAIBAwADAAAAzgAAAAMBAwABAAAACAAAAAYBAwABAAAAAgAAABEBBAAEAAAA5AAAABUBAwABAAAAAwAAABYBAwABAAAAFgAAABcBBAAEAAAA1AAAABwBAwABAAAAAQAAAD0BAwABAAAAAQAAAFMBAwADAAAA9AAAAA6DDAADAAAA+gAAAIKEDAAGAAAAEgEAAK+HAwAgAAAAQgEAALGHAgAeAAAAggEAAAAAAAAIAAgACAAgAAAAIAAAACAAAAAdAAAAoAEAAMABAADgAQAAAAIAAAEAAQABAAAAAAAAACRAAAAAAAAAJEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+RVBAAAAAAyYUEEAAAAAAAAAAAEAAQAAAAcAAAQAAAEAAQABBAAAAQABAAIEsYcWAAAAAQixhwcAFgAGCAAAAQCOIwAMAAABAGp/BAwAAAEAKSNXR1MgODQgLyBVVE0gem9uZSAxOE58V0dTIDg0fAB4nO3BAQ0AAADCoJ7vH8QcbkABAAAAAAAAwJ8BOLLg93ic7cEBDQAAAMKgnu8fxBxuQAEAAAAAAADAnwE4suD3eJztwQENAAAAwqCe7x/EHG5AAQAAAAAAAMCfATiy4Pd4nO3BMQEAAADCoJ7rH8QaHkABAAAAAC8GbQfsOw==" | base64 -d > "$RUNNER_TEMP/tiny.tif"
-          node -e 'const fs=require("fs"),p=require("path");fs.appendFileSync("src/main.ts","\nawait showFile("+JSON.stringify(p.join(process.env.RUNNER_TEMP,"tiny.tif"))+");\n")'
-          tail -3 src/main.ts
-
-      - uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: ${{ github.ref_name }}
-          releaseDraft: true
-          uploadWorkflowArtifacts: true
-
-      - name: "Temporary: install and run on Windows, without the build folder"
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory shots | Out-Null
-          Get-ChildItem -Recurse src-tauri/target/release/bundle -File | ForEach-Object { "$([math]::Round($_.Length/1MB,1)) MB  $($_.Name)" }
-          "Longest paths:"
-          cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
-          $setup = (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
-          Start-Process $setup -ArgumentList '/S' -Wait
-          Rename-Item src-tauri/target target-away
-          $folder = "$env:LOCALAPPDATA\tauri-gdal-template"
-          Get-ChildItem -Recurse $folder | ForEach-Object { "$($_.Length)  $($_.FullName)" }
-          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -Last 1
-          if ($dumpbin) { & $dumpbin /dependents "$folder\tauri-gdal-template.exe" | Select-String '\.dll' }
-          Start-Process "$folder\tauri-gdal-template.exe"
-          Start-Sleep 20
-          Get-Process tauri-gdal-template | Format-List Id, MainWindowTitle, Responding
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-          $picture.Save("$pwd\shots\windows.png")
-          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\windows.png"))
-          for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC windows " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
-          Stop-Process -Name tauri-gdal-template
-          Rename-Item src-tauri/target-away target
-
-      - name: "Temporary: install and run on macOS, without the build folder"
-        if: runner.os == 'macOS'
-        run: |
-          mkdir shots
-          du -h src-tauri/target/release/bundle/dmg/*.dmg
-          hdiutil attach -nobrowse src-tauri/target/release/bundle/dmg/*.dmg
-          cp -R /Volumes/tauri-gdal-template/tauri-gdal-template.app /Applications/
-          mv src-tauri/target src-tauri/target-away
-          ls -la /Applications/tauri-gdal-template.app/Contents/MacOS
-          otool -L /Applications/tauri-gdal-template.app/Contents/MacOS/*
-          codesign --verify --verbose /Applications/tauri-gdal-template.app
-          open /Applications/tauri-gdal-template.app
-          sleep 20
-          pgrep -l tauri-gdal
-          screencapture -x shots/macos.png
-          sips -g pixelWidth -g pixelHeight shots/macos.png
-          sips -Z 1600 -s format jpeg -s formatOptions 80 shots/macos.png --out shots/macos.jpg
-          base64 -i shots/macos.jpg | fold -w 4000 | sed 's/^/PIC macos /'
-          pkill tauri-gdal
-          mv src-tauri/target-away src-tauri/target
-
-      - name: "Temporary: install and run on Linux, without the build folder"
-        if: runner.os == 'Linux'
-        run: |
-          mkdir shots
-          ls -la src-tauri/target/release/bundle/*/
-          sudo apt-get install -y xvfb imagemagick libfuse2
-          sudo dpkg -i src-tauri/target/release/bundle/deb/*.deb
-          cp src-tauri/target/release/bundle/appimage/*.AppImage "$RUNNER_TEMP/app.AppImage"
-          mv src-tauri/target src-tauri/target-away
-          ldd /usr/bin/tauri-gdal-template | grep -iE 'gdal|proj|sqlite|not found' || true
-          shot() { xvfb-run -a -s '-screen 0 1000x700x24' dbus-run-session -- bash -c "\"$1\" & sleep 15; import -window root shots/$2.png; kill %1"; }
-          shot /usr/bin/tauri-gdal-template linux-deb
-          shot "$RUNNER_TEMP/app.AppImage" linux-appimage
-          mv src-tauri/target-away src-tauri/target
-          for f in shots/*.png; do base64 -w 4000 "$f" | sed "s/^/PIC $(basename "$f" .png) /"; done
-
-      - name: "Temporary: keep the pictures"
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: shots-${{ matrix.os }}
-          path: shots
-
   # TEMPORARY: a developer's first start on Windows, in a folder as deep as the ones people use, with
   # Windows' own limit on path lengths (the runners lift it, a new computer doesn't).
   first-start-on-windows:
     strategy:
       fail-fast: false
       matrix:
-        with: [ninja, visual-studio]
+        with: [visual-studio]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -156,6 +32,8 @@ jobs:
           "exit code $LASTEXITCODE"
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
           Get-Command cmake, ninja, sqlite3 | Format-Table Name, Source -AutoSize | Out-String -Width 200
+          $env:Path = "C:\Program Files\CMake\bin;$env:Path"
+          cmake --version
           "PATH=$env:Path" >> $env:GITHUB_ENV
       - name: SQLite, if that didn't work
         shell: pwsh
@@ -182,3 +60,39 @@ jobs:
           "Longest paths:"
           cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
           exit $code
+
+  # TEMPORARY: the Intel version, built and run on an ARM computer.
+  intel-app-on-arm-windows:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: choco install sqlite
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: Get-Command cmake, ninja, sqlite3 | Format-Table Name, Source -AutoSize | Out-String -Width 200
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+      - name: Install and run
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory shots | Out-Null
+          $setup = (Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe).FullName
+          "$([math]::Round((Get-Item $setup).Length/1MB,1)) MB  $setup"
+          Start-Process $setup -ArgumentList '/S' -Wait
+          Rename-Item src-tauri/target target-away
+          Start-Process "$env:LOCALAPPDATA\tauri-gdal-template\tauri-gdal-template.exe"
+          Start-Sleep 25
+          Get-Process tauri-gdal-template | Format-List Id, MainWindowTitle, Responding
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $picture.Save("$pwd\shots\windows.png")
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\windows.png"))
+          for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC windows " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
+          Stop-Process -Name tauri-gdal-template
