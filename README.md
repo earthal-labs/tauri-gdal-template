@@ -90,14 +90,8 @@ Tauri's own SQL plugin works next to it. With `rusqlite`, stay on version 0.37.
   for [KML](https://crates.io/crates/kml), [GPX](https://crates.io/crates/gpx) and [PMTiles](https://crates.io/crates/pmtiles).
 - **Geometry operations:** GDAL's buffer, intersection and union need an LGPL library, so they return an error here. Rust's
   [geo](https://crates.io/crates/geo) does the same work on GDAL's geometries.
-- **Files on the web:** GDAL opens only files on the computer. To open web addresses too, such as
-  `/vsicurl/https://example.com/map.tif`, add `"curl-sys"` to the features of `gdal-src`. macOS also needs this:
-
-  ```toml
-  [target.'cfg(target_os = "macos")'.dependencies]
-  curl-sys = { version = "0.4", features = ["static-ssl", "apple-sectrust"] }
-  ```
-
+- **Files on the web:** GDAL opens files on the computer, not web addresses. Download them first, for example with
+  [reqwest](https://crates.io/crates/reqwest).
 - **Windows on ARM:** GDAL's Rust bindings don't support it yet, but the Intel version runs there. Run
   `rustup target add x86_64-pc-windows-msvc` once and add `--target x86_64-pc-windows-msvc` to the `pnpm tauri` commands.
 
