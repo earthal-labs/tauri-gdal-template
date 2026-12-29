@@ -54,7 +54,6 @@ fn reads_vector_layers() {
     layer
         .create_feature(Geometry::from_wkt("POINT (-76.6 39.3)").unwrap())
         .unwrap();
-    drop(layer);
     package.close().unwrap();
 
     let info = dataset::read(path).unwrap();

@@ -25,14 +25,10 @@ gdal-sys = { version = "0.12", features = ["bundled"] }
 gdal-src = { version = "0.3", features = ["internal_drivers", "driver_gpkg", "driver_sqlite"] }
 include_dir = "0.7"
 
-# Compile GDAL at full speed in development too. It only happens once.
-[profile.dev.package.gdal-src]
-opt-level = 3
-debug = false
-
-[profile.dev.package.proj-sys]
-opt-level = 3
-debug = false
+# Make GDAL fast in development too, and its build much smaller.
+[profile.dev.package]
+gdal-src = { opt-level = 3, debug = false }
+proj-sys = { opt-level = 3, debug = false }
 
 [profile.release]
 strip = true

@@ -23,7 +23,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 - **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app.
 - **No install scripts.** Three lines in `Cargo.toml` replace library paths and environment variables.
 - **130 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, FlatGeobuf, file geodatabases, GRIB, CSV and more.
-- **Small.** The Linux package is 18 MB.
+- **Small.** The Linux package is 16 MB and the Windows installer 10 MB.
 - **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too.
 - **Windows, macOS and Linux.** One workflow tests the app and builds the installers for all three.
 
@@ -65,6 +65,11 @@ The first start compiles GDAL, which takes about ten minutes. After that it take
    gdal-sys = { version = "0.12", features = ["bundled"] }
    gdal-src = { version = "0.3", features = ["internal_drivers", "driver_gpkg", "driver_sqlite"] }
    include_dir = "0.7"
+
+   # Make GDAL fast in development too, and its build much smaller.
+   [profile.dev.package]
+   gdal-src = { opt-level = 3, debug = false }
+   proj-sys = { opt-level = 3, debug = false }
    ```
 
 2. Copy [`src-tauri/build.rs`](src-tauri/build.rs), [`src-tauri/src/gdal_data.rs`](src-tauri/src/gdal_data.rs) and
