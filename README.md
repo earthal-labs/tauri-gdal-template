@@ -23,7 +23,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 - **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app.
 - **No install scripts.** Three lines in `Cargo.toml` replace library paths and environment variables.
 - **130 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, FlatGeobuf, file geodatabases, GRIB, CSV and more.
-- **Small.** The Linux package is 16 MB and the Windows installer 10 MB.
+- **Small.** The installer is 9 MB on Windows, 13 MB on macOS and 16 MB on Debian and Ubuntu.
 - **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too.
 - **Windows, macOS and Linux.** One workflow tests the app and builds the installers for all three.
 
@@ -78,20 +78,25 @@ The first start compiles GDAL, which takes 5 to 15 minutes. After that it takes 
 
 Tauri's own SQL plugin works next to it. With `rusqlite`, stay on version 0.37.
 
-## Formats
+## What isn't included
 
-KML, GPX, PMTiles, MBTiles, JPEG 2000 and GeoTIFFs compressed with ZSTD or WebP aren't included. Rust has its own libraries for
-[KML](https://crates.io/crates/kml), [GPX](https://crates.io/crates/gpx) and [PMTiles](https://crates.io/crates/pmtiles).
+- **Formats:** KML, GPX, PMTiles, MBTiles, JPEG 2000 and GeoTIFFs compressed with ZSTD or WebP don't open. Rust has its own libraries
+  for [KML](https://crates.io/crates/kml), [GPX](https://crates.io/crates/gpx) and [PMTiles](https://crates.io/crates/pmtiles).
+- **Geometry operations:** GDAL's buffer, intersection and union need an LGPL library, so they return an error here. Rust's
+  [geo](https://crates.io/crates/geo) does the same work on GDAL's geometries.
 
 ## Release
 
-`pnpm tauri build` makes the installers for the system you are on. For all three at once, push a version tag and publish the draft
-release that the workflow prepares:
+`pnpm tauri build` makes the installers for the system you are on. For all three at once, set `version` in `src-tauri/Cargo.toml`,
+push a tag with the same number and publish the draft release that the workflow prepares:
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+For Intel Macs and ARM Linux too, add `macos-15-intel` and `ubuntu-22.04-arm` to the list of systems in
+[the workflow](.github/workflows/build.yml).
 
 The installers aren't signed. Tauri explains how for [Windows](https://v2.tauri.app/distribute/sign/windows/) and
 [macOS](https://v2.tauri.app/distribute/sign/macos/).
