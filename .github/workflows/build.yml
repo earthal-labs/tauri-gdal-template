@@ -59,7 +59,7 @@ jobs:
           mod dataset;
 
           use gdal::DriverManager;
-          use gdal::vector::{Geometry, LayerAccess, LayerOptions, OGRwkbGeometryType};
+          use gdal::vector::{Feature, Geometry, LayerAccess, LayerOptions, OGRFieldType, OGRwkbGeometryType};
 
           #[test]
           fn files_on_disk() {
@@ -83,7 +83,15 @@ jobs:
                   let mut layer = file
                       .create_layer(LayerOptions { name, ty: OGRwkbGeometryType::wkbPoint, ..Default::default() })
                       .unwrap();
-                  layer.create_feature(Geometry::from_wkt("POINT (-76.6 39.3)").unwrap()).unwrap();
+                  if driver == "XLSX" {
+                      // A spreadsheet has no place for a point.
+                      layer.create_defn_fields(&[("population", OGRFieldType::OFTInteger)]).unwrap();
+                      let mut row = Feature::new(layer.defn()).unwrap();
+                      row.set_field_integer(0, 5).unwrap();
+                      row.create(&layer).unwrap();
+                  } else {
+                      layer.create_feature(Geometry::from_wkt("POINT (-76.6 39.3)").unwrap()).unwrap();
+                  }
                   file.close().unwrap();
                   let info = dataset::read(&open).unwrap_or_else(|error| panic!("{open}: {error}"));
                   let layers: Vec<_> = info.layers.iter().map(|layer| (layer.name.as_str(), layer.features)).collect();
