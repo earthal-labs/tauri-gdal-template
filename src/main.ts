@@ -21,17 +21,25 @@ document.querySelector("#open")!.addEventListener("click", async () => {
   if (path) await showFile(path);
 });
 
+document.querySelector("#web")!.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await showFile(document.querySelector<HTMLInputElement>("#address")!.value);
+});
+
 const { version, formats } = await invoke<GdalInfo>("gdal_info");
 gdal.textContent = `GDAL ${version} is built in and reads ${formats.length} formats.`;
 
-async function showFile(path: string) {
-  const name = path.split(/[\\/]/).pop()!;
+async function showFile(address: string) {
+  const heading = element("h2", address.split(/[\\/]/).pop()!);
+  result.replaceChildren(heading, element("p", "Opening…"));
+  let details;
   try {
-    const info = await invoke<DatasetInfo>("open_dataset", { path });
-    result.replaceChildren(element("h2", name), table(describe(info)));
+    details = table(describe(await invoke<DatasetInfo>("open_dataset", { address })));
   } catch (error) {
-    result.replaceChildren(element("h2", name), element("p", String(error)));
+    details = element("p", String(error));
   }
+  // Another file may have taken its place while this one was opening.
+  if (heading.isConnected) result.replaceChildren(heading, details);
 }
 
 function describe({ format, raster, layers }: DatasetInfo): [string, string][] {

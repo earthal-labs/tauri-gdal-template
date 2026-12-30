@@ -19,16 +19,19 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 
-# GDAL, compiled into the app. The features of `gdal-src` choose the file formats.
+# GDAL, compiled into the app by the recipe in `gdal-src/`.
 gdal = "0.19"
+gdal-src = "0.3"
 gdal-sys = { version = "0.12", features = ["bundled"] }
-gdal-src = { version = "0.3", features = ["internal_drivers", "driver_gpkg", "driver_sqlite"] }
-include_dir = "0.7"
+
+[patch.crates-io]
+gdal-src = { path = "gdal-src" }
 
 # Make GDAL fast in development too, and its build much smaller.
 [profile.dev.package]
-gdal-src = { opt-level = 3, debug = false }
+libsqlite3-sys = { opt-level = 3, debug = false }
 proj-sys = { opt-level = 3, debug = false }
+zstd-sys = { opt-level = 3, debug = false }
 
 [profile.release]
 strip = true

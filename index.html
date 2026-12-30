@@ -16,6 +16,11 @@
       <h1>Open a map file</h1>
       <p id="gdal"></p>
       <button id="open" type="button">Choose a file</button>
+      <form id="web">
+        <label for="address">Or open one from the web</label>
+        <input id="address" type="url" placeholder="https://example.com/elevation.tif" required />
+        <button>Open</button>
+      </form>
       <section id="result" aria-live="polite"></section>
     </main>
   </body>

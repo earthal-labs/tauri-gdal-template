@@ -1,7 +1,8 @@
-# Settings for Windows. Other systems ignore them.
 [env]
-# Put the C++ runtime inside the app. GDAL needs it, and a new Windows computer doesn't have it.
+# Windows: put the C++ runtime inside the app. GDAL needs it, and a new computer doesn't have it.
 _CL_ = "/MT"
-# Compile with Ninja. The usual build system on Windows adds long file names, and Windows refuses them
-# when the project folder's path is longer than about 45 characters.
+# Windows: compile with Ninja. The usual build system adds long file names, and Windows refuses them when the project
+# folder's path is longer than about 45 characters.
 CMAKE_GENERATOR_x86_64_pc_windows_msvc = "Ninja"
+# macOS: the oldest version whose web library GDAL can use. The same as `minimumSystemVersion` in tauri.conf.json.
+MACOSX_DEPLOYMENT_TARGET = "12.0"

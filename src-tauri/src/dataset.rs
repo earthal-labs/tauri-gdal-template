@@ -1,7 +1,5 @@
 //! Everything that talks to GDAL. Add your own functions here.
 
-use std::path::Path;
-
 use gdal::errors::Result;
 use gdal::spatial_ref::SpatialRef;
 use gdal::vector::{LayerAccess, geometry_type_to_name};
@@ -50,13 +48,8 @@ pub fn gdal_info() -> GdalInfo {
     }
 }
 
-pub fn read(path: &Path) -> Result<DatasetInfo> {
-    // Asks GDAL to say why when it can't open a file.
-    let options = DatasetOptions {
-        open_flags: GdalOpenFlags::GDAL_OF_VERBOSE_ERROR,
-        ..Default::default()
-    };
-    let dataset = Dataset::open_ex(path, options)?;
+pub fn read(address: &str) -> Result<DatasetInfo> {
+    let dataset = open(address)?;
 
     // GDAL makes up a size for files without bands, so ask for the bands first.
     let bands = dataset.raster_count();
@@ -84,6 +77,37 @@ pub fn read(path: &Path) -> Result<DatasetInfo> {
         format: dataset.driver().long_name(),
         raster,
         layers,
+    })
+}
+
+/// Opens a file on this computer or, from an address that starts with `https://`, on the web.
+fn open(address: &str) -> Result<Dataset> {
+    // `/vsicurl/` is how GDAL reads from the web. It downloads only the parts it needs.
+    let path = if address.starts_with("https://") || address.starts_with("http://") {
+        format!("/vsicurl/{address}")
+    } else {
+        address.to_string()
+    };
+    let open = |path: &str| {
+        // Asks GDAL to say why when it can't open a file.
+        let options = DatasetOptions {
+            open_flags: GdalOpenFlags::GDAL_OF_VERBOSE_ERROR,
+            ..Default::default()
+        };
+        Dataset::open_ex(path, options)
+    };
+    open(&path).or_else(|error| {
+        // `/vsizip/` looks inside a zip file, such as a zipped shapefile or a KMZ.
+        let zip = format!("/vsizip/{{{path}}}");
+        let Ok(files) = gdal::vsi::read_dir(&zip, true) else {
+            return Err(error);
+        };
+        // GDAL finds a shapefile by itself. Point it to a KML file or a file geodatabase.
+        let inside = files.iter().rfind(|file| {
+            let extension = file.extension().unwrap_or_default();
+            extension == "kml" || extension == "gdb"
+        });
+        open(&inside.map_or(zip.clone(), |file| format!("{zip}/{}", file.display())))
     })
 }
 
