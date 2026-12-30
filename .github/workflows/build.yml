@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: [windows-latest, macos-latest, ubuntu-22.04, macos-15-intel, ubuntu-22.04-arm] # TEMPORARY: the last two
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write # to draft the release
@@ -52,6 +52,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --release
 
+      - name: "Temporary: make the app open a file on the web when it starts"
+        shell: bash
+        run: echo 'await showFile("https://raw.githubusercontent.com/OSGeo/gdal/v3.12.4/autotest/gcore/data/byte.tif");' >> src/main.ts
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -60,3 +64,102 @@ jobs:
           releaseName: ${{ github.ref_name }}
           releaseDraft: true
           uploadWorkflowArtifacts: true
+
+      - name: "Temporary: install and run on Windows, without the build folder"
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory shots | Out-Null
+          Get-ChildItem -Recurse src-tauri/target/release/bundle -File | ForEach-Object { "$([math]::Round($_.Length/1MB,2)) MB  $($_.Name)" }
+          "Longest paths:"
+          cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
+          $setup = (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          Rename-Item src-tauri/target target-away
+          $folder = "$env:LOCALAPPDATA\tauri-gdal-template"
+          Get-ChildItem -Recurse $folder | ForEach-Object { "$($_.Length)  $($_.FullName)" }
+          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -Last 1
+          & $dumpbin /dependents "$folder\tauri-gdal-template.exe" | Select-String '\.dll'
+          Start-Process "$folder\tauri-gdal-template.exe"
+          Start-Sleep 20
+          Get-Process tauri-gdal-template | Format-List Id, MainWindowTitle, Responding
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $picture.Save("$pwd\shots\windows.png")
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\windows.png"))
+          for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC windows " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
+          Stop-Process -Name tauri-gdal-template
+          Rename-Item src-tauri/target-away target
+
+      - name: "Temporary: install and run on macOS, without the build folder"
+        if: runner.os == 'macOS'
+        run: |
+          mkdir shots
+          ls -l src-tauri/target/release/bundle/dmg/*.dmg
+          hdiutil attach -nobrowse src-tauri/target/release/bundle/dmg/*.dmg
+          cp -R /Volumes/tauri-gdal-template/tauri-gdal-template.app /Applications/
+          mv src-tauri/target src-tauri/target-away
+          ls -la /Applications/tauri-gdal-template.app/Contents/MacOS
+          otool -L /Applications/tauri-gdal-template.app/Contents/MacOS/*
+          otool -l /Applications/tauri-gdal-template.app/Contents/MacOS/* | grep -A4 LC_BUILD_VERSION
+          open /Applications/tauri-gdal-template.app
+          sleep 20
+          pgrep -l tauri-gdal
+          screencapture -x shots/macos.png
+          sips -Z 1600 -s format jpeg -s formatOptions 80 shots/macos.png --out shots/macos.jpg
+          base64 -i shots/macos.jpg | fold -w 4000 | sed 's/^/PIC macos /'
+          pkill tauri-gdal
+          mv src-tauri/target-away src-tauri/target
+
+      - name: "Temporary: install and run on Linux, without the build folder"
+        if: runner.os == 'Linux'
+        run: |
+          mkdir shots
+          ls -la src-tauri/target/release/bundle/*/
+          sudo apt-get install -y xvfb imagemagick libfuse2
+          dpkg -I src-tauri/target/release/bundle/deb/*.deb | grep Depends
+          rpm -qpR src-tauri/target/release/bundle/rpm/*.rpm || true
+          sudo dpkg -i src-tauri/target/release/bundle/deb/*.deb
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "$RUNNER_TEMP/app.AppImage"
+          mv src-tauri/target src-tauri/target-away
+          ldd /usr/bin/tauri-gdal-template | grep -iE 'gdal|proj|sqlite|curl|ssl|crypto|expat|webp|zstd|libz|not found' || true
+          (cd "$RUNNER_TEMP" && ./app.AppImage --appimage-extract > /dev/null && find squashfs-root -name "libssl*" -o -name "libcrypto*" -o -name "libcurl*")
+          shot() { xvfb-run -a -s '-screen 0 1000x700x24' dbus-run-session -- bash -c "\"$1\" & sleep 15; import -window root shots/$2.png; kill %1"; }
+          shot /usr/bin/tauri-gdal-template linux-deb
+          shot "$RUNNER_TEMP/app.AppImage" linux-appimage
+          mv src-tauri/target-away src-tauri/target
+          for f in shots/*.png; do base64 -w 4000 "$f" | sed "s/^/PIC $(basename "$f" .png) /"; done
+
+  # TEMPORARY: a developer's first start on Windows, in a folder as deep as the ones people use, with
+  # Windows' own limit on path lengths (the runners lift it, a new computer doesn't).
+  first-start-on-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: choco install sqlite
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: First start
+        shell: pwsh
+        run: |
+          Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 0
+          $project = 'C:\Users\runneradmin\OneDrive\Documents\GitHub\my-first-map-app'
+          "The project folder has $($project.Length) characters."
+          New-Item -ItemType Directory (Split-Path $project) -Force | Out-Null
+          Copy-Item -Recurse $env:GITHUB_WORKSPACE $project
+          Set-Location $project
+          pnpm install --frozen-lockfile
+          $time = Measure-Command { pnpm tauri build --debug --no-bundle 2>&1 | Tee-Object -Variable log | Out-Host }
+          $code = $LASTEXITCODE
+          "First development build: $($time.ToString()), exit code $code"
+          "Longest paths:"
+          cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
+          if ($code) { exit $code }
+          $time = Measure-Command { pnpm test 2>&1 | Out-Host }
+          "Tests: $($time.ToString()), exit code $LASTEXITCODE"
+          exit $LASTEXITCODE
