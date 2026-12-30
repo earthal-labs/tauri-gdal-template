@@ -16,15 +16,18 @@
 
 GDAL is compiled into the program, so you ship one app and the people who use it never have to install GDAL.
 
-![The example app, showing the size, bands and coordinate system of a GeoTIFF.](.github/screenshot.png)
+![The example app, showing the size, bands and coordinate system of a GeoTIFF on the web.](.github/screenshot.png)
 
 ## Why this template
 
 - **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app, which ignores any other
   GDAL on the computer.
-- **No install scripts.** Three lines in `Cargo.toml` replace library paths and environment variables.
-- **130 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, FlatGeobuf, file geodatabases, GRIB, CSV and more.
-- **Small.** The installer is 9 MB on Windows, 13 MB on macOS and 16 MB on Debian and Ubuntu.
+- **184 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, file geodatabases, KML, GPX, MBTiles, PMTiles, JPEG 2000, GRIB, Zarr, CSV
+  and more.
+- **Cloud GeoTIFFs.** Open a file straight from its web address. GDAL downloads only the parts it needs, so a large one opens in about
+  a second.
+- **No install scripts.** A few lines in `Cargo.toml` replace library paths and environment variables.
+- **Small.** Everything is in one program, with no library files to copy around.
 - **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too.
 - **Windows, macOS and Linux.** One workflow tests the app and builds the installers for all three.
 
@@ -57,6 +60,7 @@ The first start compiles GDAL, which takes 5 to 20 minutes. After that it takes 
 | What the app does  | `src-tauri/src/dataset.rs` (GDAL) and `src-tauri/src/lib.rs` (what the page can call)      |
 | What it looks like | `index.html` and `src/`                                                                    |
 | Its name and icon  | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and `src-tauri/icons/` |
+| GDAL's version     | `src-tauri/gdal-src/build.rs`, which lists the releases it compiles                        |
 
 ## Add GDAL to your own Tauri app
 
@@ -65,34 +69,31 @@ The first start compiles GDAL, which takes 5 to 20 minutes. After that it takes 
    ```toml
    [dependencies]
    gdal = "0.19"
+   gdal-src = "0.3"
    gdal-sys = { version = "0.12", features = ["bundled"] }
-   gdal-src = { version = "0.3", features = ["internal_drivers", "driver_gpkg", "driver_sqlite"] }
-   include_dir = "0.7"
+
+   # The GDAL from this template, with all its formats.
+   [patch.crates-io]
+   gdal-src = { git = "https://github.com/earthal-labs/tauri-gdal-template" }
 
    # Make GDAL fast in development too, and its build much smaller.
    [profile.dev.package]
-   gdal-src = { opt-level = 3, debug = false }
+   libsqlite3-sys = { opt-level = 3, debug = false }
    proj-sys = { opt-level = 3, debug = false }
-
-   # On Windows the linker prints 25 warnings about GDAL's C files. They are harmless and would hide yours.
-   [lints.rust]
-   linker_messages = "allow"
+   zstd-sys = { opt-level = 3, debug = false }
    ```
 
-2. Copy [`src-tauri/build.rs`](src-tauri/build.rs), [`src-tauri/src/gdal_data.rs`](src-tauri/src/gdal_data.rs) and
-   [`.cargo/config.toml`](.cargo/config.toml) from this template to the same places in your app.
-3. In `src-tauri/src/lib.rs`, add `mod gdal_data;` and call `gdal_data::load()` first thing in `run()`, as [this template](src-tauri/src/lib.rs) does.
+2. Copy [`.cargo/config.toml`](.cargo/config.toml) and [`src-tauri/build.rs`](src-tauri/build.rs) from this template to the same places
+   in your app, and the `macOS` and `linux` settings from [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json).
+3. In `src-tauri/src/lib.rs`, call `gdal_src::load()` first thing in `run()`, as [this template](src-tauri/src/lib.rs) does.
 
-Tauri's own SQL plugin works next to it. With `rusqlite`, stay on version 0.37.
+Tauri's own SQL plugin works next to it.
 
 ## What isn't included
 
-- **Formats:** KML, GPX, PMTiles, MBTiles, JPEG 2000 and GeoTIFFs compressed with ZSTD or WebP don't open. Rust has its own libraries
-  for [KML](https://crates.io/crates/kml), [GPX](https://crates.io/crates/gpx) and [PMTiles](https://crates.io/crates/pmtiles).
+- **Formats:** netCDF, HDF5 and GeoParquet need large libraries of their own.
 - **Geometry operations:** GDAL's buffer, intersection and union need an LGPL library, so they return an error here. Rust's
   [geo](https://crates.io/crates/geo) does the same work on GDAL's geometries.
-- **Files on the web:** GDAL opens files on the computer, not web addresses. Download them first, for example with
-  [reqwest](https://crates.io/crates/reqwest).
 - **Windows on ARM:** GDAL's Rust bindings don't support it yet, but the Intel version runs there. Run
   `rustup target add x86_64-pc-windows-msvc` once and add `--target x86_64-pc-windows-msvc` to the `pnpm tauri` commands.
 

@@ -128,6 +128,19 @@ fn reads_every_compression() {
 }
 
 #[test]
+fn reads_text_in_other_encodings() {
+    // Text from an old shapefile, for example. Each system has its own way to convert it.
+    let tokyo = unsafe {
+        CStr::from_ptr(gdal_sys::CPLRecode(
+            c"\x93\x8c\x8b\x9e".as_ptr(),
+            c"CP932".as_ptr(),
+            c"UTF-8".as_ptr(),
+        ))
+    };
+    assert_eq!(tokyo.to_str(), Ok("東京"));
+}
+
+#[test]
 fn explains_a_file_it_cannot_open() {
     let error = dataset::read("Cargo.toml").unwrap_err().to_string();
     assert!(error.contains("not recognized"), "{error}");

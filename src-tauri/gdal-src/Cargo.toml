@@ -1,5 +1,6 @@
 [package]
 name = "gdal-src"
+# Higher than any 0.3 on crates.io, so that Cargo takes this one.
 version = "0.3.99"
 description = "GDAL with all its file formats, compiled from the official releases"
 edition = "2024"
