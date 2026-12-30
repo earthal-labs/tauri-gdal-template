@@ -50,6 +50,48 @@ jobs:
           key: ${{ hashFiles('src-tauri/gdal-src/**') }}
 
       - run: pnpm install --frozen-lockfile
+      - name: "Temporary: also try files on disk, in a folder with a name that isn't plain English"
+        shell: bash
+        run: |
+          cat > src-tauri/tests/temporary.rs <<'END_OF_TEST'
+          // TEMPORARY: files on disk, in a folder with a name that isn't plain English.
+          #[path = "../src/dataset.rs"]
+          mod dataset;
+
+          use gdal::DriverManager;
+          use gdal::vector::{Geometry, LayerAccess, LayerOptions, OGRwkbGeometryType};
+
+          #[test]
+          fn files_on_disk() {
+              gdal_src::load();
+              let folder = std::env::temp_dir().join("Straßen 東京 & co");
+              let _ = std::fs::remove_dir_all(&folder);
+              std::fs::create_dir_all(&folder).unwrap();
+              let path = |name: &str| folder.join(name).to_str().unwrap().to_string();
+              for (driver, target, open) in [
+                  ("GPKG", path("straße.gpkg"), path("straße.gpkg")),
+                  ("KML", path("straße.kml"), path("straße.kml")),
+                  ("GPX", path("straße.gpx"), path("straße.gpx")),
+                  ("GeoJSON", path("straße.geojson"), path("straße.geojson")),
+                  ("FlatGeobuf", path("straße.fgb"), path("straße.fgb")),
+                  ("OpenFileGDB", path("straße.gdb"), path("straße.gdb")),
+                  ("XLSX", path("straße.xlsx"), path("straße.xlsx")),
+                  ("KML", format!("/vsizip/{}/doc.kml", path("straße.kmz")), path("straße.kmz")),
+              ] {
+                  let mut file = DriverManager::get_driver_by_name(driver).unwrap().create_vector_only(&target).unwrap();
+                  let name = if driver == "GPX" { "waypoints" } else { "straßen" };
+                  let mut layer = file
+                      .create_layer(LayerOptions { name, ty: OGRwkbGeometryType::wkbPoint, ..Default::default() })
+                      .unwrap();
+                  layer.create_feature(Geometry::from_wkt("POINT (-76.6 39.3)").unwrap()).unwrap();
+                  file.close().unwrap();
+                  let info = dataset::read(&open).unwrap_or_else(|error| panic!("{open}: {error}"));
+                  let layers: Vec<_> = info.layers.iter().map(|layer| (layer.name.as_str(), layer.features)).collect();
+                  println!("{open}: {}, {layers:?}", info.format);
+                  assert_eq!(layers[0], (name, 1), "{open}");
+              }
+          }
+          END_OF_TEST
       - run: pnpm test --release
 
       - name: "Temporary: make the app open a file on the web when it starts"
