@@ -183,13 +183,18 @@ fn compile(out: &Path, system: &str, mut libraries: Vec<Library>) {
                 .define(format!("{name}_INCLUDE_DIR"), &library.headers)
                 .define(format!("{name}_LIBRARY"), &library.file);
         }
-        match system {
-            // The system can convert text from other encodings.
-            "linux" => config.define("GDAL_USE_ICONV", "ON"),
-            // PROJ is compiled in too, not a DLL.
-            "windows" => config.cflag("-DPROJ_DLL=").cxxflag("-DPROJ_DLL="),
-            _ => &mut config,
-        };
+        if system == "linux" {
+            // The system itself can convert text from other encodings.
+            config.define("GDAL_USE_ICONV", "ON");
+        }
+        if system == "windows" {
+            // These libraries are inside the app, so there are no DLLs to ask Windows for.
+            for name in ["CURL_STATICLIB", "OPJ_STATIC", "PROJ_DLL=", "XML_STATIC"] {
+                config
+                    .cflag(format!("-D{name}"))
+                    .cxxflag(format!("-D{name}"));
+            }
+        }
         config.build();
 
         // Only the results are needed from here on.
