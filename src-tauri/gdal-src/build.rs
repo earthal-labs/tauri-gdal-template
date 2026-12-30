@@ -197,9 +197,11 @@ fn compile(out: &Path, system: &str, mut libraries: Vec<Library>) {
         }
         config.build();
 
-        // Only the results are needed from here on.
-        fs::remove_dir_all(folder.join("build")).unwrap();
-        fs::remove_dir_all(folder.join("source")).unwrap();
+        // Only the results are needed from here on. Nothing goes wrong if some of the rest stays behind, for example
+        // because a virus scanner on Windows still has it open.
+        for unneeded in ["build", "source"] {
+            let _ = fs::remove_dir_all(folder.join(unneeded));
+        }
         let headers = folder.join(release.headers);
         libraries.push(Library::new(
             release.name,

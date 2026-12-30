@@ -99,8 +99,8 @@ Tauri's own SQL plugin works next to it.
 
 ## Release
 
-`pnpm tauri build` makes the installers for the system you are on. For all three at once, set `version` in `src-tauri/Cargo.toml`,
-push a tag with the same number and publish the draft release that the workflow prepares:
+`pnpm tauri build` makes the installers for the system you are on. The first time, it compiles GDAL again. For all three systems at
+once, set `version` in `src-tauri/Cargo.toml`, push a tag with the same number and publish the draft release that the workflow prepares:
 
 ```bash
 git tag v1.0.0
