@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::thread::sleep;
+use std::time::Duration;
 use std::{env, fs};
 
 struct Release {
@@ -223,15 +225,19 @@ impl Release {
         fs::create_dir_all(&source).unwrap();
         let script = folder.join("download.cmake");
         let commands = format!(
-            "file(DOWNLOAD {} release.tar.gz EXPECTED_HASH SHA256={})\n\
+            "file(DOWNLOAD {} release.tar.gz EXPECTED_HASH SHA256={} INACTIVITY_TIMEOUT 30)\n\
              file(ARCHIVE_EXTRACT INPUT release.tar.gz)\n\
              file(REMOVE release.tar.gz)",
             self.url, self.sha256
         );
         fs::write(&script, commands).unwrap();
         let mut cmake = Command::new(env::var("CMAKE").unwrap_or("cmake".into()));
-        let run = cmake.arg("-P").arg(script).current_dir(&source).status();
-        let done = run.expect("CMake is not installed").success();
+        cmake.arg("-P").arg(script).current_dir(&source);
+        // Try again after a while, because a connection can fail for a moment.
+        let done = [0, 5, 20, 60].into_iter().any(|seconds| {
+            sleep(Duration::from_secs(seconds));
+            cmake.status().expect("CMake is not installed").success()
+        });
         assert!(done, "could not download {}", self.url);
         let mut folders = fs::read_dir(&source).unwrap();
         folders.next().unwrap().unwrap().path()
