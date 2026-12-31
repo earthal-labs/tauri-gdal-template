@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04, macos-15-intel] # TEMPORARY: the last one
+        os: [windows-latest, macos-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write # to draft the release
@@ -52,10 +52,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --release
 
-      - name: "Temporary: make the app open a file on the web when it starts"
-        if: matrix.os == 'macos-15-intel'
-        run: echo 'await showFile("https://raw.githubusercontent.com/OSGeo/gdal/v3.12.4/autotest/gcore/data/byte.tif");' >> src/main.ts
-
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -64,23 +60,3 @@ jobs:
           releaseName: ${{ github.ref_name }}
           releaseDraft: true
           uploadWorkflowArtifacts: true
-
-      - name: "Temporary: install and run on macOS, without the build folder"
-        if: matrix.os == 'macos-15-intel'
-        run: |
-          mkdir shots
-          ls -l src-tauri/target/release/bundle/dmg/*.dmg
-          hdiutil attach -nobrowse src-tauri/target/release/bundle/dmg/*.dmg
-          cp -R /Volumes/tauri-gdal-template/tauri-gdal-template.app /Applications/
-          mv src-tauri/target src-tauri/target-away
-          ls -la /Applications/tauri-gdal-template.app/Contents/MacOS
-          otool -L /Applications/tauri-gdal-template.app/Contents/MacOS/*
-          otool -l /Applications/tauri-gdal-template.app/Contents/MacOS/* | grep -A4 LC_BUILD_VERSION
-          open /Applications/tauri-gdal-template.app
-          sleep 20
-          pgrep -l tauri-gdal
-          screencapture -x shots/macos.png
-          sips -Z 1600 -s format jpeg -s formatOptions 80 shots/macos.png --out shots/macos.jpg
-          base64 -i shots/macos.jpg | fold -w 4000 | sed 's/^/PIC macos /'
-          pkill tauri-gdal
-          mv src-tauri/target-away src-tauri/target
