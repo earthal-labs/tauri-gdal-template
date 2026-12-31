@@ -27,8 +27,9 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 - **Cloud GeoTIFFs.** Open a file straight from its web address. GDAL downloads only the parts it needs, so a large one opens in about
   a second.
 - **No install scripts.** A few lines in `Cargo.toml` replace library paths and environment variables.
-- **Small.** Everything is in one program, with no library files to copy around.
-- **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too.
+- **Small.** The installers are 13 MB on Windows, 17 MB on macOS and 22 MB on Linux.
+- **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too, as long as they
+  include the licence texts.
 - **Windows, macOS and Linux.** One workflow tests the app and builds the installers for all three.
 
 ## Get started
@@ -51,7 +52,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
    pnpm tauri dev
    ```
 
-The first start compiles GDAL, which takes 5 to 20 minutes. After that it takes seconds.
+The first start compiles GDAL, which takes 5 to 25 minutes. After that it takes seconds.
 
 ## Make it yours
 
@@ -87,7 +88,7 @@ The first start compiles GDAL, which takes 5 to 20 minutes. After that it takes 
    in your app, and the `macOS` and `linux` settings from [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json).
 3. In `src-tauri/src/lib.rs`, call `gdal_src::load()` first thing in `run()`, as [this template](src-tauri/src/lib.rs) does.
 
-Tauri's own SQL plugin works next to it.
+Tauri's own SQL plugin works next to it. On Windows, the linker's warning LNK4098 is harmless.
 
 ## What isn't included
 

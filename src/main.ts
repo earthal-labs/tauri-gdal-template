@@ -27,7 +27,7 @@ document.querySelector("#web")!.addEventListener("submit", async (event) => {
 });
 
 const { version, formats } = await invoke<GdalInfo>("gdal_info");
-gdal.textContent = `GDAL ${version} is built in and reads ${formats.length} formats.`;
+gdal.textContent = `GDAL ${version} is built in, with ${formats.length} formats.`;
 
 async function showFile(address: string) {
   const heading = element("h2", address.split(/[\\/]/).pop()!);
