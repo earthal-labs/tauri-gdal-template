@@ -30,7 +30,7 @@ GDAL is compiled into the program, so you ship one app and the people who use it
 - **Small.** The installers are 13 MB on Windows, 17 MB on macOS and 22 MB on Linux.
 - **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too, as long as they
   include the licence texts.
-- **Windows, macOS and Linux.** One workflow tests the app and builds the installers for all three.
+- **Windows, macOS (12 or newer) and Linux.** One workflow tests the app and builds the installers for all three.
 
 ## Get started
 
