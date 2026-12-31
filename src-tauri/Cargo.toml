@@ -36,6 +36,6 @@ zstd-sys = { opt-level = 3, debug = false }
 [profile.release]
 strip = true
 
-# On Windows the linker prints 25 warnings about GDAL's C files. They are harmless and would hide yours.
+# On Windows the linker warns about the C++ runtime setting in `.cargo/config.toml`. The warning is harmless.
 [lints.rust]
 linker_messages = "allow"

@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04, macos-15-intel, ubuntu-22.04-arm] # TEMPORARY: the last two
+        os: [windows-latest, macos-latest, macos-15-intel] # TEMPORARY: Linux passed, Intel Macs are extra
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write # to draft the release
@@ -125,7 +125,14 @@ jobs:
           cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
           $setup = (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
           Start-Process $setup -ArgumentList '/S' -Wait
-          Rename-Item src-tauri/target target-away
+          # Windows may still be looking at the new files.
+          function Rename-Folder($from, $to) {
+            foreach ($try in 1..30) {
+              try { Rename-Item $from $to -ErrorAction Stop; return "$from is now $to (try $try)" }
+              catch { "Try ${try}: $_"; Start-Sleep 5 }
+            }
+          }
+          Rename-Folder src-tauri/target target-away
           $folder = "$env:LOCALAPPDATA\tauri-gdal-template"
           Get-ChildItem -Recurse $folder | ForEach-Object { "$($_.Length)  $($_.FullName)" }
           $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -Last 1
@@ -141,7 +148,7 @@ jobs:
           $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\shots\windows.png"))
           for ($i = 0; $i -lt $text.Length; $i += 4000) { "PIC windows " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
           Stop-Process -Name tauri-gdal-template
-          Rename-Item src-tauri/target-away target
+          Rename-Folder src-tauri/target-away target
 
       - name: "Temporary: install and run on macOS, without the build folder"
         if: runner.os == 'macOS'
@@ -181,113 +188,3 @@ jobs:
           shot "$RUNNER_TEMP/app.AppImage" linux-appimage
           mv src-tauri/target-away src-tauri/target
           for f in shots/*.png; do base64 -w 4000 "$f" | sed "s/^/PIC $(basename "$f" .png) /"; done
-
-  # TEMPORARY: a developer's first start on Windows, in a folder as deep as the ones people use, with
-  # Windows' own limit on path lengths (the runners lift it, a new computer doesn't).
-  first-start-on-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: choco install sqlite
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - name: First start
-        shell: pwsh
-        run: |
-          Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 0
-          $project = 'C:\Users\runneradmin\OneDrive\Documents\GitHub\my-first-map-app'
-          "The project folder has $($project.Length) characters."
-          New-Item -ItemType Directory (Split-Path $project) -Force | Out-Null
-          Copy-Item -Recurse $env:GITHUB_WORKSPACE $project
-          Set-Location $project
-          pnpm install --frozen-lockfile
-          $time = Measure-Command { pnpm tauri build --debug --no-bundle 2>&1 | Tee-Object -Variable log | Out-Host }
-          $code = $LASTEXITCODE
-          "First development build: $($time.ToString()), exit code $code"
-          "Longest paths:"
-          cmd /c dir /s /b src-tauri\target | Sort-Object Length -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Length)  $_" }
-          if ($code) { exit $code }
-          $time = Measure-Command { pnpm test 2>&1 | Out-Host }
-          "Tests: $($time.ToString()), exit code $LASTEXITCODE"
-          exit $LASTEXITCODE
-
-  # TEMPORARY: a brand-new Tauri app that only follows the README's "Add GDAL to your own Tauri app".
-  own-app:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - if: runner.os == 'Windows'
-        run: choco install sqlite
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Follow the README
-        shell: bash
-        run: |
-          cat > "$RUNNER_TEMP/own-app.py" <<'END_OF_SCRIPT'
-          # Follows the README's "Add GDAL to your own Tauri app" in the brand-new app in the current folder.
-          import json, pathlib, re, shutil, sys
-          template = pathlib.Path(sys.argv[1])
-          readme = (template / 'README.md').read_text(encoding='utf-8')
-          block = re.search(r'## Add GDAL to your own Tauri app.*?```toml\n(.*?)```', readme, re.S).group(1)
-          block = '\n'.join(line[3:] if line.startswith('   ') else line for line in block.split('\n'))
-          dependencies, rest = block.split('# The GDAL from this template', 1)
-          rest = rest.replace('tauri-gdal-template" }', 'tauri-gdal-template", branch = "claude/project-thread-moqobz" }')
-          manifest = pathlib.Path('src-tauri/Cargo.toml')
-          text = manifest.read_text(encoding='utf-8')
-          assert 'serde_json = "1"\n' in text and 'branch =' in rest
-          text = text.replace('serde_json = "1"\n', 'serde_json = "1"\n' + dependencies.replace('[dependencies]\n', '').strip()
-              + '\ntauri-plugin-sql = { version = "2", features = ["sqlite"] }\n\n# The GDAL from this template' + rest.rstrip() + '\n')
-          manifest.write_text(text, encoding='utf-8')
-          settings = pathlib.Path('src-tauri/tauri.conf.json')
-          mine, theirs = (json.loads(file.read_text(encoding='utf-8')) for file in (settings, template / settings))
-          for key in ('macOS', 'linux'):
-              mine['bundle'][key] = theirs['bundle'][key]
-          settings.write_text(json.dumps(mine, indent=2), encoding='utf-8')
-          pathlib.Path('.cargo').mkdir(exist_ok=True)
-          for file in ('.cargo/config.toml', 'src-tauri/build.rs'):
-              shutil.copy(template / file, file)
-          code = pathlib.Path('src-tauri/src/lib.rs')
-          text = code.read_text(encoding='utf-8')
-          assert 'pub fn run() {\n' in text and '.plugin(tauri_plugin_opener::init())' in text
-          text = text.replace('pub fn run() {\n', 'pub fn run() {\n    gdal_src::load();\n    check();\n')
-          text = text.replace('.plugin(tauri_plugin_opener::init())', '.plugin(tauri_plugin_opener::init())\n        .plugin(tauri_plugin_sql::Builder::default().build())')
-          text += '''
-          // Writes what GDAL says to a file, and stops.
-          fn check() {
-              let Ok(file) = std::env::var("CHECK") else { return };
-              let web = gdal::Dataset::open("/vsicurl/https://raw.githubusercontent.com/OSGeo/gdal/v3.12.4/autotest/gcore/data/byte.tif");
-              let answer = format!(
-                  "{} with {} formats, on the web: {:?}, EPSG:5070: {:?}\\n",
-                  gdal::version_info("--version"),
-                  gdal::DriverManager::count(),
-                  web.map(|dataset| (dataset.raster_size(), dataset.spatial_ref().and_then(|crs| crs.name().ok_or(gdal::errors::GdalError::BadArgument("no name".into()))))),
-                  gdal::spatial_ref::SpatialRef::from_epsg(5070).map(|crs| crs.name()),
-              );
-              std::fs::write(file, answer).unwrap();
-              std::process::exit(0);
-          }
-          '''
-          code.write_text(text, encoding='utf-8')
-          print(manifest.read_text(encoding='utf-8'))
-          END_OF_SCRIPT
-          mkdir "$RUNNER_TEMP/new" && cd "$RUNNER_TEMP/new"
-          pnpm create tauri-app my-app --template vanilla-ts --manager pnpm --identifier com.example.myapp --yes
-          cd my-app
-          if [ "$RUNNER_OS" = Windows ]; then python=python; else python=python3; fi
-          $python "$RUNNER_TEMP/own-app.py" "$GITHUB_WORKSPACE"
-          pnpm install
-          time pnpm tauri build --debug --no-bundle
-          mv src-tauri/target/debug/my-app* .
-          mv src-tauri/target target-away
-          CHECK=answer.txt ./my-app
-          cat answer.txt
