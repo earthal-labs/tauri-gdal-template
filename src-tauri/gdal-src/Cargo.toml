@@ -1,0 +1,27 @@
+[package]
+name = "gdal-src"
+# Higher than any 0.3 on crates.io, so that Cargo takes this one.
+version = "0.3.99"
+description = "GDAL with all its file formats, compiled from the official releases"
+edition = "2024"
+publish = false
+links = "gdal_src"
+
+[dependencies]
+include_dir = "0.7"
+
+# Libraries that other Rust packages use too. Sharing theirs keeps a second copy out of the app.
+libsqlite3-sys = { version = ">=0.28, <1", features = ["bundled"] }
+proj-sys = { version = "0.28", features = ["bundled_proj"] }
+zstd-sys = { version = "2", default-features = false }
+link-cplusplus = "1"
+
+# Reads files from web addresses. macOS has this library already.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+curl-sys = { version = "0.4", features = ["static-curl"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+openssl-probe = "0.2"
+
+[build-dependencies]
+cmake = "0.1"

@@ -2,57 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri + GDAL Template</title>
-    <script type="module" src="/src/main.ts" defer></script>
+    <title>Tauri + GDAL</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
   </head>
-
   <body>
-    <main class="container">
-      <div class="row">
-        <a href="https://vitejs.dev" target="_blank">
-          <img src="/src/assets/vite.svg" class="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img
-            src="/src/assets/tauri.svg"
-            class="logo tauri"
-            alt="Tauri logo"
-          />
-        </a>
-        <a href="https://gdal.org" target="_blank">
-          <img
-            src="/src/assets/gdal.svg"
-            class="logo gdal"
-            alt="GDAL logo"
-          />
-        </a>
-        <a href="https://www.typescriptlang.org/docs" target="_blank">
-          <img
-            src="/src/assets/typescript.svg"
-            class="logo typescript"
-            alt="typescript logo"
-          />
-        </a>
-      </div>
-      
-      <div class="gdal-section">
-        <div id="gdal-info">
-          <p>Loading GDAL information...</p>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="dataset-analysis">
-          <div class="button-group">
-            <button id="analyze-btn" disabled>Get Dataset Info</button>
-            <a href="https://buymeacoffee.com/earthallabs" target="_blank" class="coffee-btn">
-              ❤️
-            </a>
-          </div>
-        </div>
-      </div>
+    <header>
+      <img src="/src/assets/tauri.svg" alt="Tauri" />
+      <img src="/src/assets/gdal.svg" alt="GDAL" />
+    </header>
+    <main>
+      <h1>Open a map file</h1>
+      <p id="gdal"></p>
+      <button id="open" type="button">Choose a file</button>
+      <form id="web">
+        <label for="address">Or open one from the web</label>
+        <input id="address" type="url" placeholder="https://example.com/elevation.tif" required />
+        <button>Open</button>
+      </form>
+      <section id="result" aria-live="polite"></section>
     </main>
   </body>
 </html>

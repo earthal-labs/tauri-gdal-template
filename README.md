@@ -1,187 +1,119 @@
-<div align="center">
+<p align="center">
+  <img src="src/assets/tauri.svg" alt="Tauri" height="80" />
+  &nbsp;
+  <img src="src/assets/gdal.svg" alt="GDAL" height="80" />
+</p>
 
-# Tauri + GDAL Template
+<h1 align="center">Tauri GDAL template</h1>
 
-  <img src="src/assets/tauri.svg" alt="Tauri" width="120" height="120"> 
-  <img src="src/assets/gdal.svg" alt="GDAL" width="120" height="120">
-</div>
-<br>
+<p align="center"><strong>Write desktop map and data apps in Rust, with GDAL built in.</strong></p>
 
-A Tauri application template that bundles GDAL (Geospatial Data Abstraction Library) for building self-contained geospatial desktop applications. GDAL supports over 200 raster and vector formats and is the backbone of virtually every GIS application. This template makes it easy to create cross-platform apps that can process satellite imagery, analyze GPS data, and perform geospatial operations without requiring users to install external dependencies.
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="#add-gdal-to-your-own-tauri-app">Add it to your own app</a> ·
+  <a href="https://github.com/earthal-labs/tauri-gdal-template/releases">Downloads</a>
+</p>
 
-- **Zero User Dependencies** - Ships with GDAL dynamically linked, no installation required
-- **True Cross-Platform** - Build once, run on Windows and Linux  
-- **Native Performance** - Rust + GDAL with no language binding overhead
-- **Developer-Friendly Setup** - Simple install scripts handle GDAL setup automatically
-- **Single Executable** - Distribute as one file with all dependencies included
-- **Secure & Sandboxed** - Tauri's security model with full GDAL access
+GDAL is compiled into the program, so you ship one app and the people who use it never have to install GDAL.
 
-## Support
+![The example app, showing the size, bands and coordinate system of a GeoTIFF on the web.](.github/screenshot.png)
 
-If you find this template helpful, consider supporting our work!
+## Why this template
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-yellow.svg?style=flat-square&logo=buy-me-a-coffee)](https://buymeacoffee.com/earthallabs)
+- **Nothing for your users to install.** GDAL, PROJ and the coordinate system database are inside the app, which ignores any other
+  GDAL on the computer.
+- **184 formats.** GeoTIFF, GeoPackage, GeoJSON, shapefiles, file geodatabases, KML, GPX, MBTiles, PMTiles, JPEG 2000, GRIB, Zarr, CSV
+  and more.
+- **Cloud GeoTIFFs.** Open a file straight from its web address. GDAL downloads only the parts it needs, so a large one opens in about
+  a second.
+- **No install scripts.** A few lines in `Cargo.toml` replace library paths and environment variables.
+- **Small.** The installers are 13 MB on Windows, 17 MB on macOS and 22 MB on Linux.
+- **Permissive licences only.** Nothing compiled in is GPL or LGPL, so closed-source apps are fine too, as long as they
+  include the licence texts.
+- **Windows, macOS (12 or newer) and Linux.** One workflow tests the app and builds the installers for all three.
 
-## How It Works
+## Get started
 
-### GDAL Integration
-This template uses **dynamic linking** to include GDAL in your Tauri application:
+1. Install [what Tauri needs](https://v2.tauri.app/start/prerequisites/) and [pnpm](https://pnpm.io/installation), then the tools that compile GDAL:
 
-1. **Install GDAL**: Simple install scripts use Pixi to install GDAL on your development machine
-2. **Copy Libraries**: GDAL dynamic libraries are copied to `src-tauri/gdal-libs/` for bundling
-3. **Build Application**: Tauri bundles these libraries with your executable
-4. **Distribute**: End users get a single executable with all GDAL dependencies included
+   | System         | Command                                                        |
+   | -------------- | -------------------------------------------------------------- |
+   | Windows        | `winget install Kitware.CMake Ninja-build.Ninja SQLite.SQLite` |
+   | macOS          | `brew install cmake`                                           |
+   | Debian, Ubuntu | `sudo apt install cmake sqlite3`                               |
 
-### Why Dynamic Linking?
-- **Smaller executables**: Only includes the GDAL libraries your app actually uses
-- **Easier development**: No need to compile GDAL from source
-- **Better compatibility**: Uses the same GDAL libraries you test with
+   On Windows, open a new terminal afterwards so that it finds them.
 
-### Platform-Specific Builds
-Since each platform needs its own GDAL dynamic libraries:
-- **Windows developers** build Windows executables locally
-- **Linux developers** build Linux executables locally  
-- **Cross-platform builds** happen automatically via GitHub Actions
+2. Press **Use this template** at the top of this page and clone your new repository.
+3. Start the app:
 
-### File Structure
-```
-├── install-gdal.sh           # Linux GDAL installer
-├── install-gdal.bat          # Windows GDAL installer
-├── src-tauri/
-│   ├── gdal-libs/            # Bundled GDAL libraries (gitignored)
-│   │   ├── linux/            # Linux libraries
-│   │   └── windows/          # Windows libraries
-│   ├── build.rs              # GDAL linking configuration
-│   └── src/
-│       └── lib.rs            # GDAL Rust bindings
-└── .github/
-    ├── workflows/
-    │   ├── build.yml         # CI/CD build workflow
-    │   └── release.yml       # Automated release workflow
-    └── scripts/
-        ├── build.sh          # Linux build script with cross-compilation
-        └── create-release.sh # Release helper script
-```
-
-## Scripts Overview
-
-### Environment Variables
-
-The install scripts create a `.env` file with:
-```bash
-GDAL_ROOT=/path/to/gdal
-GDAL_HOME=/path/to/gdal
-GDAL_LIB_DIR=/path/to/gdal/lib
-GDAL_INCLUDE_DIR=/path/to/gdal/include
-PKG_CONFIG_PATH=/path/to/gdal/lib/pkgconfig
-```
-### Install Scripts
-- **`install-gdal.sh`**: Linux GDAL installation via Pixi
-- **`install-gdal.bat`**: Windows GDAL installation via Pixi
-
-### Build Scripts
-- **`.github/scripts/build.sh`**: Linux build script with cross-compilation support
-- **Standard Tauri**: `pnpm tauri build` for local development
-
-### CI/CD Workflows
-- **`build.yml`**: Automated builds on push/PR
-- **`release.yml`**: Automated releases on version tags
-
-### Release Scripts
-- **`.github/scripts/create-release.sh`**: Helper script for creating version tags and releases
-
-## Getting Started
-
-### Clone the repository
-```bash
-git clone https://github.com/earthal-labs/tauri-gdal-template.git
-cd tauri-gdal-template
-```
-
-### Install GDAL
-
-**Windows:**
-```batch
-install-gdal.bat
-```
-
-**Linux:**
-```bash
-chmod +x install-gdal.sh
-./install-gdal.sh
-```
-
-*Note: Both Windows and Linux installers use Pixi for fast, reliable GDAL installation with automatic environment configuration.*
-
-### Run the application
-```bash
-pnpm install
-pnpm tauri dev
-```
-
-## Building for Distribution
-
-### Local Build Limitations
-
-**Important**: Due to how we use Pixi and dynamic libraries, local builds are platform-specific:
-- **Windows developers** can only build Windows executables
-- **Linux developers** can only build Linux executables
-
-This is because each platform requires its own GDAL dynamic libraries, and managing both Windows and Linux libraries locally is complex.
-
-### Local Build
-```bash
-# Build for current platform
-pnpm tauri build
-
-# Check GDAL installation status
-./.github/scripts/build.sh --check
-```
-
-### Cross-Platform Builds via GitHub Actions
-
-For true cross-platform builds, we rely on GitHub Actions workflows that build on each platform separately:
-
-1. **Create and push a version tag:**
    ```bash
-   # Using the helper script (recommended)
-   ./.github/scripts/create-release.sh v1.0.0
-   
-   # Or manually
-   git tag v1.0.0
-   git push origin v1.0.0
+   pnpm install
+   pnpm tauri dev
    ```
 
-2. **GitHub Actions will automatically:**
-   - Build Windows and Linux applications on their respective platforms
-   - Create a GitHub release with all artifacts
-   - Upload MSI, AppImage, DEB, and RPM packages
+The first start compiles GDAL, which takes 5 to 25 minutes. After that it takes seconds.
 
-3. **Release artifacts include:**
-   - **Windows**: MSI installer and portable executable
-   - **Linux**: AppImage, DEB, and RPM packages
+## Make it yours
 
-## Known Issues
+| To change          | Edit                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| What the app does  | `src-tauri/src/dataset.rs` (GDAL) and `src-tauri/src/lib.rs` (what the page can call)      |
+| What it looks like | `index.html` and `src/`                                                                    |
+| Its name and icon  | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and `src-tauri/icons/` |
+| GDAL's version     | `src-tauri/gdal-src/build.rs`, which lists the releases it compiles                        |
 
-### Local Cross-Platform Builds
-Currently, local development is limited to building for the current platform only:
-- **Windows developers** can only build Windows executables
-- **Linux developers** can only build Linux executables
+## Add GDAL to your own Tauri app
 
-This limitation exists because each platform requires its own GDAL dynamic libraries, and managing both Windows and Linux libraries locally is complex. For true cross-platform builds, use the GitHub Actions workflows.
+1. Add these lines to `src-tauri/Cargo.toml`:
 
-### Static Linking Exploration
-The template currently uses dynamic linking for GDAL integration. Static linking GDAL could potentially:
-- Enable true local cross-platform builds
-- Reduce executable size in some cases
-- Improve deployment simplicity
+   ```toml
+   [dependencies]
+   gdal = "0.19"
+   gdal-src = "0.3"
+   gdal-sys = { version = "0.12", features = ["bundled"] }
 
-However, static linking GDAL presents significant challenges:
-- Complex compilation requirements
-- Platform-specific build configurations
-- Potential licensing implications
-- Increased build time and complexity
+   # The GDAL from this template, with all its formats.
+   [patch.crates-io]
+   gdal-src = { git = "https://github.com/earthal-labs/tauri-gdal-template" }
 
-This remains an area for future exploration and improvement.
+   # Make GDAL fast in development too, and its build much smaller.
+   [profile.dev.package]
+   libsqlite3-sys = { opt-level = 3, debug = false }
+   proj-sys = { opt-level = 3, debug = false }
+   zstd-sys = { opt-level = 3, debug = false }
+   ```
 
-Made with ❤️ by Earthal Labs
+2. Copy [`.cargo/config.toml`](.cargo/config.toml) and [`src-tauri/build.rs`](src-tauri/build.rs) from this template to the same places
+   in your app, and the `macOS` and `linux` settings from [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json).
+3. In `src-tauri/src/lib.rs`, call `gdal_src::load()` first thing in `run()`, as [this template](src-tauri/src/lib.rs) does.
+
+Tauri's own SQL plugin works next to it. On Windows, the linker's warning LNK4098 is harmless.
+
+## What isn't included
+
+- **Formats:** netCDF, HDF5 and GeoParquet need large libraries of their own.
+- **Geometry operations:** GDAL's buffer, intersection and union need an LGPL library, so they return an error here. Rust's
+  [geo](https://crates.io/crates/geo) does the same work on GDAL's geometries.
+- **Windows on ARM:** GDAL's Rust bindings don't support it yet, but the Intel version runs there. Run
+  `rustup target add x86_64-pc-windows-msvc` once and add `--target x86_64-pc-windows-msvc` to the `pnpm tauri` commands.
+
+## Release
+
+`pnpm tauri build` makes the installers for the system you are on. The first time, it compiles GDAL again. For all three systems at
+once, set `version` in `src-tauri/Cargo.toml`, push a tag with the same number and publish the draft release that the workflow prepares:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+For Intel Macs and ARM Linux too, add `macos-15-intel` and `ubuntu-22.04-arm` to the list of systems in
+[the workflow](.github/workflows/build.yml).
+
+The installers aren't signed. Tauri explains how for [Windows](https://v2.tauri.app/distribute/sign/windows/) and
+[macOS](https://v2.tauri.app/distribute/sign/macos/).
+
+## Licence
+
+[MIT](LICENSE.md). If this saved you time, you can [buy us a coffee](https://buymeacoffee.com/earthallabs).
